@@ -49,7 +49,7 @@ export class Stage2D {
 
   snapshot(): HTMLCanvasElement {
     const cv = document.createElement("canvas");
-    const poster = new ParticleTree(cv, { top: 0.035, height: 0.5, maxW: 0.66 });
+    const poster = new ParticleTree(cv, { top: 0.08, height: 0.48, maxW: 0.66 });
     poster.resize(1080, 1440, 1);
     poster.setParams(this.params as TreeParams);
     poster.render(1.2, 1);

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>gallery</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0b1226; color: #e8eef8; font-family: "Microsoft YaHei", sans-serif; padding: 14px; }
+    #head { font-size: 15px; margin-bottom: 10px; color: #f5c451; }
+    #grid { display: grid; grid-template-columns: repeat(5, 270px); gap: 10px; }
+    figure { position: relative; width: 270px; height: 330px; border-radius: 10px; overflow: hidden; background: #04081a; }
+    canvas { display: block; width: 100%; height: 100%; }
+    figcaption {
+      position: absolute; left: 8px; top: 6px; padding: 2px 9px; border-radius: 999px;
+      background: rgba(0, 0, 0, 0.55); font-size: 13px;
+    }
+    body.big #grid { grid-template-columns: repeat(2, 660px); }
+    body.big figure { width: 660px; height: 820px; }
+  </style>
+</head>
+<body>
+  <div id="head"></div>
+  <div id="grid"></div>
+  <script src="./build/gallery.js"></script>
+</body>
+</html>

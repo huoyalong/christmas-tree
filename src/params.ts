@@ -80,15 +80,60 @@ export const LIGHT_MODES = [
   { id: "twinkle", name: "闪烁" },
 ];
 
-export const SHAPES = [
-  { id: "petite", name: "迷你", tiers: [3, 4], height: [2.6, 2.9], width: 1.26 },
-  { id: "classic", name: "标准", tiers: [4, 5], height: [3.5, 4.0], width: 1.0 },
-  { id: "slim", name: "高挑", tiers: [5, 7], height: [4.6, 5.1], width: 0.84 },
+export const SHAPES: Shape[] = [
+  { id: "petite", name: "迷你", family: "tiered", tiers: [3, 4], height: [2.6, 2.9], width: 1.26 },
+  { id: "classic", name: "层塔", family: "tiered", tiers: [4, 5], height: [3.5, 4.0], width: 1.0 },
+  { id: "slim", name: "高挑", family: "tiered", tiers: [5, 7], height: [4.6, 5.1], width: 0.84 },
+  { id: "fluffy", name: "蓬松云杉", family: "fluffy", tiers: [5, 7], height: [3.2, 3.8], width: 1.1 },
+  { id: "droop", name: "雪压青松", family: "droop", tiers: [4, 6], height: [3.0, 3.6], width: 1.15 },
+  { id: "fir", name: "银白杉", family: "fir", tiers: [8, 11], height: [4.2, 4.8], width: 0.8 },
+  { id: "bush", name: "圆冠灌木", family: "bush", tiers: [3, 4], height: [2.4, 2.8], width: 1.3 },
+];
+
+/** 树的轮廓家族：决定每一层树冠的形状，是最影响「看起来是不是同一种树」的维度 */
+export type Silhouette = "tiered" | "fluffy" | "droop" | "fir" | "bush";
+
+export interface Shape {
+  id: string;
+  name: string;
+  family: Silhouette;
+  tiers: [number, number];
+  height: [number, number];
+  width: number;
+}
+
+export const FOLIAGES = [
+  { id: "jade", name: "翠绿", colors: ["#1f8a4c", "#2fae63", "#62d98e"] },
+  { id: "pine", name: "墨绿", colors: ["#0d4a2e", "#166540", "#1f8552"] },
+  { id: "teal", name: "蓝绿", colors: ["#146b6b", "#1e9490", "#3cc9bf"] },
+  { id: "frost", name: "银霜", colors: ["#6f8f98", "#a3c3cb", "#dceef1"] },
+  { id: "violet", name: "紫叶", colors: ["#4a2a7a", "#6a44ad", "#a583e6"] },
+  { id: "sakura", name: "粉樱", colors: ["#8a3a5c", "#c9608f", "#f7aacd"] },
+  { id: "amber", name: "金叶", colors: ["#7a4a10", "#c4841c", "#f5bf52"] },
+];
+
+export const SCENES = [
+  { id: "night", name: "夜空" },
+  { id: "aurora", name: "极光" },
+  { id: "cabin", name: "雪夜小屋" },
+  { id: "city", name: "城市夜景" },
+  { id: "lake", name: "湖面倒影" },
+  { id: "moon", name: "明月" },
 ];
 
 export const TOPPERS = [
   { id: "star", name: "星星" },
   { id: "snowflake", name: "雪花" },
+  { id: "bow", name: "蝴蝶结" },
+  { id: "bell", name: "铃铛" },
+  { id: "moon", name: "月亮" },
+];
+
+export const ORNAMENTS = [
+  { id: "balls", name: "彩球" },
+  { id: "candy", name: "糖果棒" },
+  { id: "icicle", name: "冰凌" },
+  { id: "mix", name: "混搭" },
 ];
 
 export interface Overrides {
@@ -96,6 +141,10 @@ export interface Overrides {
   lc?: number;
   lm?: number;
   sh?: number;
+  fv?: number;
+  sc?: number;
+  tp?: number;
+  ot?: number;
 }
 
 export interface Payload {
@@ -122,9 +171,25 @@ export interface TreeParams {
   lightColor: number;
   lightStyle: "spiral" | "rings";
   lightDensity: number;
-  topper: "star" | "snowflake";
+  topper: "star" | "snowflake" | "bow" | "bell" | "moon";
   snow: number;
+  family: Silhouette;
+  /** 实际使用的叶色 [暗, 中, 亮]；来自主题默认或用户锁定的叶色 */
+  foliage: string[];
+  scene: number;
+  ornament: number;
 }
+
+const LIMIT_CLAMPS: [keyof Overrides, number][] = [
+  ["theme", THEMES.length - 1],
+  ["lc", LIGHT_COLORS.length - 1],
+  ["lm", LIGHT_MODES.length - 1],
+  ["sh", SHAPES.length - 1],
+  ["fv", FOLIAGES.length - 1],
+  ["sc", SCENES.length - 1],
+  ["tp", TOPPERS.length - 1],
+  ["ot", ORNAMENTS.length - 1],
+];
 
 export const LIMITS = { n: 12, m: 50, f: 12 } as const;
 
@@ -150,17 +215,23 @@ export function sanitize(raw: Record<string, unknown>): Payload | null {
   if (o && typeof o === "object") {
     const src = o as Record<string, unknown>;
     const ov: Overrides = {};
-    const theme = clampInt(src.theme, THEMES.length - 1);
-    const lc = clampInt(src.lc, LIGHT_COLORS.length - 1);
-    const lm = clampInt(src.lm, LIGHT_MODES.length - 1);
-    const sh = clampInt(src.sh, SHAPES.length - 1);
-    if (theme !== undefined) ov.theme = theme;
-    if (lc !== undefined) ov.lc = lc;
-    if (lm !== undefined) ov.lm = lm;
-    if (sh !== undefined) ov.sh = sh;
+    for (const [key, max] of LIMIT_CLAMPS) {
+      const v = clampInt(src[key], max);
+      if (v !== undefined) ov[key] = v;
+    }
     if (Object.keys(ov).length) out.o = ov;
   }
   return out;
+}
+
+/** 按权重抽一个下标；pick 是 0–1 的随机数 */
+function weighted(pick: number, weights: number[]): number {
+  let acc = 0;
+  for (let i = 0; i < weights.length; i++) {
+    acc += weights[i];
+    if (pick < acc) return i;
+  }
+  return weights.length - 1;
 }
 
 export function buildParams(payload: Payload): TreeParams {
@@ -172,13 +243,23 @@ export function buildParams(payload: Payload): TreeParams {
   const tiers = rng.int(shape.tiers[0], shape.tiers[1]);
   const lightMode = o.lm ?? rng.int(0, LIGHT_MODES.length - 1);
   const lightColor = o.lc ?? rng.int(0, LIGHT_COLORS.length - 1);
-  const topper = rng.pick(TOPPERS).id as TreeParams["topper"];
+  const topper = TOPPERS[o.tp ?? rng.int(0, TOPPERS.length - 1)].id as TreeParams["topper"];
   const theme = THEMES[themeIndex];
+  // 每个维度的抽取次数固定，保证锁定的项变化时其余项的抽取次数不变
+  const fvCoin = rng.next();
+  const fvPick = rng.next();
+  const scPick = rng.next();
+  const foliageIndex = o.fv ?? (fvCoin < 0.5 ? -1 : Math.floor(fvPick * FOLIAGES.length));
+  const sceneWeights = theme.aurora
+    ? [0.12, 0.56, 0.1, 0.06, 0.08, 0.08]
+    : [0.34, 0.16, 0.14, 0.1, 0.13, 0.13];
+  const scene = o.sc ?? weighted(scPick, sceneWeights);
   return {
     seed: payload.s,
     theme,
     themeIndex,
     shapeIndex,
+    family: shape.family,
     tiers,
     height: rng.range(shape.height[0], shape.height[1]),
     widthScale: shape.width * rng.range(0.94, 1.08),
@@ -189,6 +270,9 @@ export function buildParams(payload: Payload): TreeParams {
     lightDensity: rng.range(0.8, 1.25),
     topper,
     snow: theme.snow * rng.range(0.7, 1.3),
+    foliage: foliageIndex < 0 ? theme.foliage : FOLIAGES[foliageIndex].colors,
+    scene,
+    ornament: o.ot ?? rng.int(0, ORNAMENTS.length - 1),
   };
 }
 

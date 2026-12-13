@@ -28,17 +28,23 @@ function frameMode(): void {
   const wide = w >= 1000;
   const hasText = !!(payload.n || payload.m);
   if (mode === "edit") {
-    if (portrait) scene.setLayout({ top: 0.085, height: 0.47, maxW: 0.9, cx: 0.5 });
-    else {
-      const free = Math.max(320, w - 440);
-      scene.setLayout({ top: 0.08, height: 0.82, maxW: (free * 0.9) / w, cx: free / 2 / w });
+    // 面板行数多、高度随屏幕变化，按实测高度给树留空间
+    const panelH = ui.panelHeight();
+    if (portrait) {
+      const free = Math.max(150, window.innerHeight - panelH - 24 - 30) / window.innerHeight;
+      // 树顶装饰（星星 / 月牙）要高出树尖约 0.16 倍树高，按比例给上方留白
+      scene.setLayout({ top: Math.max(24 / window.innerHeight, free * 0.157), height: free, maxW: 0.9, cx: 0.5 });
+    } else {
+      const side = window.innerHeight < 520 ? 340 : 440;
+      const free = Math.max(320, w - side);
+      scene.setLayout({ top: 0.14, height: 0.78, maxW: (free * 0.9) / w, cx: free / 2 / w });
     }
   } else if (wide) {
     const left = w * 0.07 + 420 + 24;
     const free = Math.max(320, w - left);
     scene.setLayout({ top: 0.13, height: 0.74, maxW: (free * 0.9) / w, cx: (left + free / 2) / w });
   } else if (portrait) {
-    scene.setLayout(hasText ? { top: 0.29, height: 0.45, maxW: 0.94, cx: 0.5 } : { top: 0.165, height: 0.56, maxW: 0.94, cx: 0.5 });
+    scene.setLayout(hasText ? { top: 0.325, height: 0.42, maxW: 0.94, cx: 0.5 } : { top: 0.165, height: 0.56, maxW: 0.94, cx: 0.5 });
   } else {
     scene.setLayout(hasText ? { top: 0.3, height: 0.5, maxW: 0.6, cx: 0.5 } : { top: 0.14, height: 0.7, maxW: 0.6, cx: 0.5 });
   }

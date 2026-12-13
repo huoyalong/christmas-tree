@@ -1,4 +1,4 @@
-import { LIGHT_COLORS, LIGHT_MODES, SHAPES, THEMES, type Mode, type Overrides, type Payload } from "./params";
+import { FOLIAGES, LIGHT_COLORS, LIGHT_MODES, ORNAMENTS, SCENES, SHAPES, THEMES, TOPPERS, type Mode, type Overrides, type Payload } from "./params";
 
 export interface UIHandlers {
   override(key: keyof Overrides, value: number): void;
@@ -16,9 +16,13 @@ interface ChipGroup {
 
 const GROUPS: ChipGroup[] = [
   { key: "theme", label: "主题", items: THEMES.map((t) => ({ name: t.name, dot: t.foliage[2] })) },
+  { key: "fv", label: "叶色", items: FOLIAGES.map((f) => ({ name: f.name, dot: f.colors[2] })) },
+  { key: "sc", label: "场景", items: SCENES },
+  { key: "sh", label: "树形", items: SHAPES },
   { key: "lc", label: "灯色", items: LIGHT_COLORS.map((l) => ({ name: l.name, dot: l.colors[0] })) },
   { key: "lm", label: "灯效", items: LIGHT_MODES },
-  { key: "sh", label: "树形", items: SHAPES },
+  { key: "tp", label: "树顶", items: TOPPERS },
+  { key: "ot", label: "挂饰", items: ORNAMENTS },
 ];
 
 const el = <T extends HTMLElement>(id: string): T => {
@@ -118,6 +122,11 @@ export class UI {
       chip.classList.toggle("on", on);
       if (on) chip.scrollIntoView({ inline: "nearest", block: "nearest" });
     });
+  }
+
+  /** 编辑面板当前实际高度（像素），供取景用。 */
+  panelHeight(): number {
+    return this.editor.classList.contains("hidden") ? 0 : this.editor.offsetHeight;
   }
 
   setMode(mode: Mode): void {
