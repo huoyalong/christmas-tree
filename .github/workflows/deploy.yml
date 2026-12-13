@@ -27,7 +27,7 @@ jobs:
       - run: npm run build
       - uses: actions/configure-pages@v5
         with:
-          enablement_subdomain: true
+          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
