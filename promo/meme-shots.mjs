@@ -1,8 +1,11 @@
 // 热梗宣传图截图脚本：真实等待生长动画 + 祝福卡出现后再截
-// 用法：node promo/meme-shots.mjs
+// 用法：node promo/meme-shots.mjs [desktop]
+//   默认手机 390×844 @3x；加 desktop 参数出 1440×900 @2x 宽屏版（文字在左、树在右）
 import { chromium } from "playwright-core";
 
+const DESKTOP = process.argv[2] === "desktop";
 const BASE = "http://127.0.0.1:5186/dist/index.html";
+const PREFIX = DESKTOP ? "meme-dt-" : "meme-";
 
 const VARIANTS = [
   {
@@ -55,18 +58,19 @@ const browser = await chromium.launch({
   headless: true,
   args: ["--mute-audio"],
 });
-const page = await browser.newPage({
-  viewport: { width: 390, height: 844 },
-  deviceScaleFactor: 3,
-});
+const page = await browser.newPage(
+  DESKTOP
+    ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }
+    : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 },
+);
 
 for (const v of VARIANTS) {
   const d = enc({ v: 1, s: v.s, o: v.o, n: v.n, m: v.m, f: v.f });
   await page.goto(`${BASE}?d=${d}`, { waitUntil: "load" });
   // 生长动画 2.2s + 祝福卡淡入，留足余量；顺带让灯效闪烁几轮
   await page.waitForTimeout(6500);
-  await page.screenshot({ path: `shots/meme-${v.name}.png` });
-  console.log(`meme-${v.name}.png done`);
+  await page.screenshot({ path: `shots/${PREFIX}${v.name}.png` });
+  console.log(`${PREFIX}${v.name}.png done`);
 }
 
 await browser.close();
