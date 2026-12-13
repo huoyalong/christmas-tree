@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "promo:build": "esbuild promo/promo.ts --bundle --format=iife --define:import.meta.env.VITE_API_BASE=undefined --outfile=promo/build/promo.js"
   },
   "dependencies": {
     "qrcode": "^1.5.4",

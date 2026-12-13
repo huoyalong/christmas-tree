@@ -1,6 +1,8 @@
 node_modules/
 dist/
 shots/
+promo/build/
+promo/out/
 .playwright-mcp/
 .vite/
 *.local
