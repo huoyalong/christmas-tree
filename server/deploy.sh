@@ -9,7 +9,8 @@ umask 022
 WEB=/var/www/christmas-tree
 BASE=/opt/christmas-tree
 APP=$BASE/app
-UNIT_SRC=server/christmas-tree-api.service
+# 相对 $APP 的路径：tar 包里 server/ 解开后直接就是 $APP 的内容
+UNIT_SRC=christmas-tree-api.service
 UNIT_DST=/etc/systemd/system/christmas-tree-api.service
 
 WORK=$(mktemp -d /tmp/christmas-tree-deploy.XXXXXX)
