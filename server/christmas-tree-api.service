@@ -1,0 +1,24 @@
+[Unit]
+Description=christmas-tree stats and short-link API
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/opt/christmas-tree/bin/node /opt/christmas-tree/app/server.mjs
+User=christmas-tree
+Group=christmas-tree
+Environment=NODE_ENV=production
+Environment=CT_CONFIG=/opt/christmas-tree/config.json
+Environment=CT_DATA=/opt/christmas-tree/data
+Restart=always
+RestartSec=3
+
+# 收紧权限：只能写自己的数据目录
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/christmas-tree/data
+
+[Install]
+WantedBy=multi-user.target

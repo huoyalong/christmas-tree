@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>圣诞树 · 数据</title>
+  <style>
+    :root {
+      --bg: #070d1f;
+      --card: #0f1a30;
+      --line: rgba(255, 255, 255, 0.1);
+      --text: #f4f7fb;
+      --muted: #9fb0c8;
+      --accent: #f5c451;
+      --good: #6fe3b1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 16px 40px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    h1 { margin: 0; font-size: 22px; letter-spacing: 0.08em; }
+    h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--accent); letter-spacing: 0.08em; }
+    .sub { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+    .ops { display: flex; gap: 8px; }
+    button, .btn {
+      height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06); color: var(--text); font: inherit; font-size: 13px;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
+    }
+    button:hover, .btn:hover { background: rgba(255, 255, 255, 0.12); }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
+    .card { padding: 14px 14px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+    .card .k { font-size: 13px; color: var(--muted); }
+    .card .v { margin-top: 6px; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .card .s { margin-top: 4px; font-size: 12px; color: var(--muted); }
+    section { margin-bottom: 22px; }
+    .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+    th, td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    th { color: var(--muted); font-weight: 500; background: rgba(255, 255, 255, 0.03); }
+    tr:last-child td { border-bottom: 0; }
+    td.num, th.num { text-align: right; }
+    .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: rgba(245, 196, 81, 0.16); color: var(--accent); }
+    .tag.open { background: rgba(111, 227, 177, 0.14); color: var(--good); }
+    .tag.wx { background: rgba(111, 227, 177, 0.14); color: var(--good); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+    .empty { padding: 18px; text-align: center; color: var(--muted); }
+    footer { font-size: 12px; color: var(--muted); line-height: 1.7; }
+    #err { display: none; padding: 14px; border-radius: 14px; background: rgba(215, 38, 61, 0.18); color: #ffb3bd; }
+    @media (max-width: 600px) { h1 { font-size: 19px; } .card .v { font-size: 22px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>圣诞树 · 数据</h1>
+      <p class="sub" id="updated">加载中…</p>
+    </div>
+    <div class="ops">
+      <button id="refresh" type="button">刷新</button>
+      <a id="export" class="btn" href="#">导出 CSV</a>
+    </div>
+  </header>
+  <div id="err"></div>
+  <section class="cards" id="cards"></section>
+  <section>
+    <h2>按天</h2>
+    <table id="days"></table>
+  </section>
+  <div class="two">
+    <section>
+      <h2>打开方式</h2>
+      <table id="clients"></table>
+    </section>
+    <section>
+      <h2>被打开最多的树</h2>
+      <table id="trees"></table>
+    </section>
+  </div>
+  <section>
+    <h2>最近访问</h2>
+    <table id="recent"></table>
+  </section>
+  <footer id="note"></footer>
+
+  <script>
+    const key = new URLSearchParams(location.search).get("key") || "";
+    const $ = (id) => document.getElementById(id);
+    $("export").href = `export?key=${encodeURIComponent(key)}`;
+    const num = (v) => Number(v || 0).toLocaleString("zh-CN");
+    const pick = (t, k) => t[k] || { n: 0, people: 0 };
+
+    function fill(table, head, rows) {
+      const thead = document.createElement("thead");
+      const hr = document.createElement("tr");
+      for (const h of head) {
+        const th = document.createElement("th");
+        th.textContent = h.t;
+        if (h.num) th.className = "num";
+        hr.appendChild(th);
+      }
+      thead.appendChild(hr);
+      const tbody = document.createElement("tbody");
+      if (!rows.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = head.length;
+        td.className = "empty";
+        td.textContent = "还没有数据";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      }
+      for (const cells of rows) {
+        const tr = document.createElement("tr");
+        for (const c of cells) {
+          const td = document.createElement("td");
+          if (c && typeof c === "object") {
+            td.className = c.num ? "num" : "";
+            if (c.tag) {
+              const span = document.createElement("span");
+              span.className = `tag ${c.tag}`;
+              span.textContent = c.t;
+              td.appendChild(span);
+            } else if (c.mono) {
+              td.className = "mono";
+              td.textContent = c.t;
+            } else {
+              td.textContent = c.t;
+            }
+          } else {
+            td.textContent = c;
+          }
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      table.replaceChildren(thead, tbody);
+    }
+
+    function render(s) {
+      const t = s.totals;
+      const plant = pick(t, "plant:edit");
+      const open = pick(t, "open:view");
+      const selfOpen = pick(t, "open:edit");
+      $("updated").textContent = `更新于 ${new Date(s.generatedAt).toLocaleString("zh-CN", { hour12: false })} · 自动刷新`;
+
+      const cards = [
+        ["种树次数", plant.n, `${num(plant.people)} 人种过`],
+        ["收到树并打开", open.n, `${num(open.people)} 人`],
+        ["到访人数", s.all.people, `${num(s.all.n)} 次访问"],
+        ["来种树的人", selfOpen.people, `打开种树页 ${num(selfOpen.n)} 次`],
+        ["短链", s.links.count, `被点击 ${num(s.links.hits)} 次`],
+      ];
+      $("cards").replaceChildren(
+        ...cards.map(([k, v, sub]) => {
+          const d = document.createElement("div");
+          d.className = "card";
+          const ke = document.createElement("div");
+          ke.className = "k";
+          ke.textContent = k;
+          const ve = document.createElement("div");
+          ve.className = "v";
+          ve.textContent = num(v);
+          const se = document.createElement("div");
+          se.className = "s";
+          se.textContent = sub;
+          d.append(ke, ve, se);
+          return d;
+        }),
+      );
+
+      fill(
+        $("days"),
+        [{ t: "日期" }, { t: "到访人数", num: true }, { t: "种树次数", num: true }, { t: "种树人数", num: true }, { t: "打开次数", num: true }, { t: "打开人数", num: true }],
+        Object.entries(s.byDay)
+          .sort(([a], [b]) => (a < b ? 1 : -1))
+          .map(([day, d]) => [day, { t: num(d.visitors), num: true }, { t: num(d.plant.n), num: true }, { t: num(d.plant.people), num: true }, { t: num(d.open.n), num: true }, { t: num(d.open.people), num: true }]),
+      );
+
+      fill(
+        $("clients"),
+        [{ t: "打开方式" }, { t: "人数", num: true }, { t: "次数", num: true }],
+        s.clients.map((c) => [
+          c.client === "微信" ? { t: c.client, tag: "wx" } : c.client,
+          { t: num(c.people), num: true },
+          { t: num(c.n), num: true },
+        ]),
+      );
+
+      fill(
+        $("trees"),
+        [{ t: "树" }, { t: "打开次数", num: true }, { t: "人数", num: true }],
+        s.topTrees.map((r) => [{ t: r.tree, mono: true }, { t: num(r.opens), num: true }, { t: num(r.people), num: true }]),
+      );
+
+      fill(
+        $("recent"),
+        [{ t: "时间" }, { t: "IP" }, { t: "事件" }, { t: "打开方式" }],
+        s.recent.map((r) => [
+          r.time,
+          { t: r.ip, mono: true },
+          { t: r.event === "plant" ? "种树" : r.mode === "view" ? "打开收到的树" : "打开种树页", tag: r.event === "plant" ? "" : "open" },
+          r.client,
+        ]),
+      );
+
+      const until = new Date(s.links.expireAt).toLocaleDateString("zh-CN");
+      $("note").textContent = `${s.note} 明细（含 IP）保留 ${s.retainDays} 天后自动删除，只留累计数字。短链 ${until} 起失效。`;
+    }
+
+    async function load() {
+      try {
+        const res = await fetch(`stats?key=${encodeURIComponent(key)}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        render(await res.json());
+        $("err").style.display = "none";
+      } catch (err) {
+        const box = $("err");
+        box.style.display = "block";
+        box.textContent = `加载失败：${err.message}。请确认地址里的 key 是否完整。`;
+      }
+    }
+
+    $("refresh").addEventListener("click", load);
+    load();
+    setInterval(load, 60000);
+  </script>
+</body>
+</html>

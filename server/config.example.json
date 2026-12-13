@@ -1,0 +1,9 @@
+{
+  "host": "127.0.0.1",
+  "port": 8787,
+  "publicBase": "http://47.119.141.160",
+  "adminKey": "换成随机长密钥",
+  "retainDays": 50,
+  "linkExpire": "2027-02-01T00:00:00+08:00",
+  "linkCap": 50000
+}

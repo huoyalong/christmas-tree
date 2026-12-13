@@ -1,6 +1,7 @@
 import "./style.css";
-import { buildParams, newPayload, resolveFromUrl, resolveRemote, shareUrl, type Mode, type Overrides } from "./params";
+import { buildParams, encodePayload, newPayload, resolveFromUrl, resolveRemote, shareUrl, type Mode, type Overrides } from "./params";
 import { randomSeed } from "./rng";
+import { report, shorten } from "./stats";
 import { Stage2D } from "./stage2d";
 import { makePoster } from "./poster";
 import { UI } from "./ui";
@@ -10,6 +11,8 @@ const stage = document.getElementById("stage") as HTMLDivElement;
 const resolved = resolveFromUrl(new URL(window.location.href));
 let payload = resolved.payload;
 let mode = resolved.mode;
+/** 地址栏里的 d 参数（链接自带的树身份），统计时用来区分「哪棵树」 */
+const dParam = new URL(window.location.href).searchParams.get("d") ?? "";
 
 let scene: Stage2D;
 let ui: UI;
@@ -56,8 +59,7 @@ function rebuild(fast: boolean): void {
   scene.setParams(params, fast);
 }
 
-function poster(): void {
-  const link = shareUrl(payload);
+function poster(link: string): void {
   const params = buildParams(payload);
   const image = scene.snapshot();
   makePoster({ image, payload, link, theme: params.theme })
@@ -99,7 +101,10 @@ function init(): void {
         ui.focusMessage();
         return;
       }
-      ui.openLinkModal(shareUrl(payload), poster);
+      // 先展示长链接，随后异步换成短链；统计上报失败不影响任何功能
+      const d = encodePayload(payload);
+      report("plant", d, "edit");
+      ui.openLinkModal(shareUrl(payload), { poster, shorten: () => shorten(d) });
     },
     plantNew: () => {
       payload = newPayload(randomSeed());
@@ -112,6 +117,7 @@ function init(): void {
 
   applyMode(mode);
   rebuild(mode === "edit");
+  report("open", dParam, mode === "view" ? "view" : "edit");
   window.addEventListener("resize", frameMode);
   document.querySelectorAll<HTMLElement>(".tab").forEach((tab) => {
     tab.addEventListener("click", () => requestAnimationFrame(frameMode));

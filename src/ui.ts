@@ -168,8 +168,12 @@ export class UI {
     this.viewActions.classList.add("hidden");
   }
 
-  openLinkModal(link: string, onPoster: () => void): void {
+  /**
+   * 分享面板。先展示长链接；shorten 成功后自动换成短链接（复制和海报都用当前这个）。
+   */
+  openLinkModal(link: string, deps: { poster: (link: string) => void; shorten: () => Promise<string | null> }): void {
     this.modalBody.replaceChildren();
+    let current = link;
     const h = document.createElement("h3");
     h.textContent = "这棵树准备好啦";
     const tip = document.createElement("p");
@@ -179,13 +183,13 @@ export class UI {
     box.className = "link-box";
     const input = document.createElement("input");
     input.readOnly = true;
-    input.value = link;
+    input.value = current;
     input.setAttribute("aria-label", "分享链接");
     const copy = document.createElement("button");
     copy.type = "button";
     copy.className = "btn primary";
     copy.textContent = "复制链接";
-    copy.addEventListener("click", () => void this.copy(link, copy));
+    copy.addEventListener("click", () => void this.copy(current, copy));
     box.append(input, copy);
     const row = document.createElement("div");
     row.className = "row";
@@ -196,11 +200,17 @@ export class UI {
     poster.addEventListener("click", () => {
       poster.textContent = "正在生成…";
       poster.disabled = true;
-      onPoster();
+      deps.poster(current);
     });
     row.appendChild(poster);
     this.modalBody.append(h, tip, box, row);
     this.modal.classList.remove("hidden");
+
+    void deps.shorten().then((short) => {
+      if (!short || !this.modalBody.contains(input)) return;
+      current = short;
+      input.value = short;
+    });
   }
 
   showPoster(dataUrl: string): void {

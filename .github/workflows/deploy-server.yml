@@ -1,0 +1,50 @@
+name: Deploy to server
+
+# 推 main 自动部署到用户自己的服务器（http://47.119.141.160/christmas-tree/）。
+# 需要在仓库 Settings -> Secrets and variables -> Actions 里配置 SERVER_DEPLOY_KEY
+# （一把只允许执行部署脚本的受限私钥）；没配置时这一步自动跳过，只做构建检查。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.SERVER_DEPLOY_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build (stats API enabled)
+        run: npm run build
+        env:
+          VITE_API_BASE: ./api
+      - name: Upload to server
+        if: env.HAS_KEY == 'true'
+        env:
+          SSH_KEY: ${{ secrets.SERVER_DEPLOY_KEY }}
+          # 服务器的主机公钥（写死，防止连到假冒的机器）
+          KNOWN_HOSTS: 47.119.141.160 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIMEbBCFfQjuPaCeCv1ptDgUOl7v8jEZjZebrftKFDGV
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
+          tar cz -C "$GITHUB_WORKSPACE" dist server \
+            | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 root@47.119.141.160 deploy
+      - name: Skipped notice
+        if: env.HAS_KEY != 'true'
+        run: echo "::warning::未配置 SERVER_DEPLOY_KEY，已跳过部署到服务器（仅完成构建检查）。"
