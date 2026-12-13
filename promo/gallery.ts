@@ -9,6 +9,10 @@ const BASE: Overrides = { theme: 0, lc: 0, lm: 0, sc: 0, sh: 1, fv: 0, tp: 0, ot
 const pick = (o: Partial<Overrides>): Overrides => ({ ...BASE, ...o });
 
 const SECTIONS: Record<string, { title: string; cells: Cell[] }> = {
+  theme: {
+    title: "主题",
+    cells: THEMES.map((t, i) => ({ name: t.name, seed: 23, o: pick({ theme: i }) })),
+  },
   shape: {
     title: "树形",
     cells: SHAPES.map((s, i) => ({ name: s.name, seed: 7 + i * 13, o: pick({ sh: i }) })),

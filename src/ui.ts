@@ -74,7 +74,8 @@ export class UI {
     const host = el<HTMLElement>("panel-deco");
     for (const g of GROUPS) {
       const row = document.createElement("div");
-      row.className = "chip-row";
+      // 主题选项多（18 个），换行铺开比横向滚动好找；其余行保持单行滚动
+      row.className = g.key === "theme" ? "chip-row wrap" : "chip-row";
       const label = document.createElement("span");
       label.className = "chip-label";
       label.textContent = g.label;
